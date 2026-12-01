@@ -11,7 +11,7 @@
  *   zhp computer probe --execute 'require "/path/to/venusian-metal/tests/raycast.php";'
  */
 
-use Jovian\Engines\Metal\MetalDevice;
+use Jovian\Engines\deprecated2\MetalDevice;
 use Surface\Contracts\Rendering\Framebuffers\Region;
 use Surface\Contracts\Rendering\Raycasting\Camera;
 use Surface\Contracts\Rendering\Raycasting\Grid;
@@ -257,7 +257,7 @@ $check('a wall with no entry that no ray reaches is no error', function () use (
 $check('a grid past 16384 a side is refused', function () use ($metal): array {
     try {
         $metal->raycaster(new Grid(16385, 1, str_repeat("\0", 16385)));
-    } catch (Jovian\Engines\Metal\MetalException $e) {
+    } catch (Jovian\Engines\deprecated2\MetalException $e) {
         return [str_contains($e->getMessage(), '16384'), $e->getMessage()];
     }
 

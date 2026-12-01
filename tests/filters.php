@@ -14,8 +14,8 @@
  * within the tolerance written beside each (float32 on the GPU against PHP's doubles).
  * Prints one line a check, then "FILTERS-OK <n> checks" only when every check passed.
  */
-use Jovian\Engines\Metal\MetalDevice;
-use Jovian\Engines\Metal\MetalFilters;
+use Jovian\Engines\deprecated2\MetalDevice;
+use Jovian\Engines\deprecated2\MetalFilters;
 use Surface\Contracts\Graphics\Effects\{Blend, BlendMode, Blur, BlurSampling, Channel, ColorMatrix, Composite, CompositeOperator, Displace, EdgeMode, Field, FieldKind, FilterChain, Flood, Noise, NoiseType, Table};
 use Surface\Contracts\Rendering\Framebuffers\FormatSpec;
 use Surface\NutsAndBolts\Color;

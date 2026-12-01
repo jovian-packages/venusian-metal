@@ -7,7 +7,7 @@
  *
  *   zhp computer probe --execute 'require "/path/to/venusian-metal/tests/measure.php";'
  */
-use Jovian\Engines\Metal\MetalDevice;
+use Jovian\Engines\deprecated2\MetalDevice;
 use Surface\Contracts\Graphics\Effects\Blur;
 use Surface\Contracts\Graphics\Effects\BlurSampling;
 use Surface\Contracts\Graphics\Effects\ColorMatrix;

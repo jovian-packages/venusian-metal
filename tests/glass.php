@@ -12,8 +12,8 @@
  * G7: a frame builds a pyramid only for a pane it redraws, and the pane is right after a change under it.
  * Prints one line a check, then "GLASS-OK <n> checks" and "PYRAMID-REDRAW-OK" only when every check passed.
  */
-use Jovian\Engines\Metal\MetalDevice;
-use Jovian\Engines\Metal\MetalFilters;
+use Jovian\Engines\deprecated2\MetalDevice;
+use Jovian\Engines\deprecated2\MetalFilters;
 use Surface\Contracts\Graphics\Backend;
 use Surface\Contracts\Graphics\Effects\Glass;
 use Surface\Contracts\Rendering\Framebuffers\Region;

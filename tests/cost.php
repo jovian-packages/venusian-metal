@@ -20,7 +20,7 @@ use Surface\Contracts\Graphics\DrawingContext;
 use Surface\Contracts\Graphics\Feature;
 use Surface\Contracts\Graphics\GraphicsEngine;
 use Surface\Rendering\Recorders;
-use Jovian\Engines\Metal\MetalDevice;
+use Jovian\Engines\deprecated2\MetalDevice;
 use Surface\Contracts\Graphics\StrokeStyle;
 use Surface\Contracts\Rendering\Framebuffers\Region;
 use Surface\Contracts\Rendering\Raycasting\Camera;

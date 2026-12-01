@@ -12,8 +12,8 @@
  * Antialiased edges come from four samples a pixel, so a byte on an edge may be up to about a
  * quarter step (64) off Velvet's exact coverage, and only edges may differ.
  */
-use Jovian\Engines\Metal\MetalDevice;
-use Jovian\Engines\Metal\MetalSurface;
+use Jovian\Engines\deprecated2\MetalDevice;
+use Jovian\Engines\deprecated2\MetalSurface;
 use Surface\Contracts\Graphics\Backend;
 use Surface\Contracts\Graphics\CastsRays;
 use Surface\Contracts\Graphics\DrawingContext;
