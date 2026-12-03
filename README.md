@@ -1,19 +1,11 @@
 # jovian/venusian-metal
 
-The `metal` rendering engine for Venusian Surface. Metal through ext-metal.
-
-## Where it sits
-
-```
-DrawingManager → GpuRenderingEngine (Surface) → MetalDevice (this package) → ext-metal → Metal
-```
-
-The engine's framebuffer is a `MetalFramebuffer`, a Surface `GLFramebuffer`.
+The `metal` GPU driver for Venusian topside: one Metal device for the process, its textures, buffers, shaders, pipelines and passes, and the `CAMetalLayer`s it presents into, through ext-metal.
 
 ## Requirements
 
-- macOS on Apple silicon. Engine blends by reading the target in its fragment functions; an Intel GPU refuses the pipelines with a `DrawingException` naming it.
-- PHP 8.4, ext-metal ^0.11, `venusian-surface/drawing` ^0.11.
+- macOS, PHP 8.4 and ext-metal ^0.11.0.
+- The test suite also needs ext-posi, and the package does not. ext-posi writes the memory a test hands over as an address and reads the pixels `read()` answers; it is in `require-dev` and `suggest`, never `require`. A test that needs it is skipped where it is not loaded.
 
 ## Install
 
@@ -21,87 +13,44 @@ The engine's framebuffer is a `MetalFramebuffer`, a Surface `GLFramebuffer`.
 composer require jovian/venusian-metal
 ```
 
-Provider discovered through `extra.venusian.providers`. It registers `metal` on `app('drawing')`.
+The provider is discovered through `extra.venusian.providers` and registers the `metal` driver with topside's GPU component.
 
 ## Usage
 
-Offscreen. Run as a script; printed pixels are its output.
+With `GPU_DRIVER=metal`, topside's `Gpu` gives the Mac's Metal device:
 
 ```php
-use Surface\Contracts\Drawing\RenderingEngine;
-use Surface\Contracts\Framebuffers\FormatSpec;
+use Surface\Gpu\Gpu;
+use Surface\Gpu\PassSpec;
+use Surface\Gpu\TextureSpec;
 use Surface\NutsAndBolts\Color;
+use Surface\NutsAndBolts\FormatSpec;
+use Surface\Contracts\Gpu\TextureUse;
+use Surface\Contracts\Gpu\TextureFormat;
 
-$engine = app('drawing')->renderer('metal', ['width' => 320, 'height' => 240]);
-$engine->frame(fn (RenderingEngine $g) => $g->clear(Color::rgb(16, 24, 32))->fillEllipse(160, 120, 60, 40, Color::rgb(255, 128, 0)));
-$rgba = $engine->framebuffer()->flush(FormatSpec::rgba8());
+$device = Gpu::device();
+$texture = $device->texture(new TextureSpec(320, 240, TextureFormat::RGBA8, [TextureUse::TARGET]));
 
-echo bin2hex(substr($rgba, (120 * 320 + 160) * 4, 4)), "\n";   // ff8000ff  ellipse centre
-echo bin2hex(substr($rgba, 0, 4)), "\n";                       // 101820ff  corner
+$commands = $device->commands();
+$commands->render(new PassSpec($texture, clear: new Color(1.0, 0.5, 0.0, 1.0)))->end();
+$commands->submit();
+
+$memory = $device->read($texture, FormatSpec::rgba8Premultiplied());   // a PixelMemory, top row first
 ```
 
-On a display. The display sends what changed, in its own format.
+A shader is handed over in Metal's shading language, named `msl`, as text with its entry point; Metal compiles it when the shader is made.
 
-```php
-$display = app('displays')->panel('st7796');
-$engine = app('drawing')->renderer('metal', ['output' => $display]);
-```
-
-On a canvas.
-
-```php
-$engine = app('drawing')->renderer('metal', ['output' => $canvas]);
-```
-
-Needs a toolkit canvas that lends a Metal layer. A window that lends none refuses: `This window cannot host 'metal': it lends … It can host: …`.
-
-## Presenting and HDR
-
-Present = show pass: target any size → window's `presentRect()`, window's filter, black bars, encoded for layer. Follows window vsync (on syncs display; off/mailbox don't). `frames_in_flight` 1-3. `presents()` = when frames hit screen (AppKit event cycle delivers times; `waitPresented()` pumps it). Minimised/hidden window never stalls a present (measured: 20 vsynced presents in 209 ms).
-
-HDR on EDR displays (needs ext-appkit):
-
-    $engine = $drawing->engine('metal', ['output' => $window, 'format' => TargetFormat::Rgba16Float]);
-    $engine->frame(fn ($g) => $g->image(HdrImage::fromFloats($rgba, $w, $h), 0, 0));
-
-Target = linear half floats, SDR white 1.0. Pairs: rgba16float extended-linear sRGB / P3 (EDR, × window SDR white), rgb10a2 HDR10 (PQ, BT.2020, HDR10 metadata), rgba8 Display P3.
-
-## What it draws
-
-| Operation | Draws |
+| What a shader binds | Where it is in `msl` |
 |---|---|
-| CLEAR | the colour over the whole target, no blend |
-| SCISSOR | clip rectangle for what follows |
-| SOLID | flat-colour triangles, no blend |
-| STENCIL_FILL + COVER | a path: triangle lists into the stencil (winding or even-odd), then a cover quad blended where the stencil is non-zero and zeroed |
-| ELLIPSE, RING | per-sample inside tests of the outer (and inner) ellipse |
-| UPLOAD + IMAGE | a framebuffer as a texture; sampled at the inverse placement of the pixel centre, nearest or Velvet's 256ths bilinear |
-| RECTS | rectangles blended at the colour's alpha |
+| texture slot n, with its sampler | `[[texture(n)]]` and `[[sampler(n)]]` |
+| uniform-block slot n | `[[buffer(n)]]` |
+| vertex buffer n | `[[buffer(14 + n)]]` |
 
-Edges: four samples resolved (anti-aliased) or one (hard). Blending: Velvet's integer source-over per sample, so interior pixels match Velvet byte for byte (the parity suite's rule).
+`Gpu::target($layer)` answers the target for a `CAMetalLayer`, the same one for the same layer while it lives. The driver sets its device and BGRA8 pixel format on the layer. `present()` leaves the layer's size to its owner and copies what fits.
 
-## Reference
+## Earlier code
 
-- `MetalDevice`: `__construct(?MTLDevice)`, `metal()`, `target()`, `draw()`, `surfaces()`, `handles()`, `adopt()`, `present()`, `release()`, `read()`, `write()`, `finish()`.
-- `MetalFramebuffer`: `texture()`, the `GLFramebuffer` methods.
-- `VenusianMetalServiceProvider::extend(DrawingManager)`.
-
-## Behaviour
-
-- Readback waits for the frame.
-- A pixel call between frames costs a readback and an upload and, with anti-aliased edges, a restore pass.
-- `present()` skips the copy while the previous one is in flight, answering false.
-- The engine's own framebuffer as an image source shows the frame before the current one.
-- A re-made target is a new `MetalFramebuffer`; the old one keeps its own texture.
-- A layer with no view hands out drawables; the copy is proven there.
-
-## Measured
-
-Apple M1 Pro, 320 × 240, 100 ellipses and a line of text, anti-aliased: whole redraw 1.25 ms a frame, partial frames 4.57 ms, peak memory 4.0 MB. (Velvet, both extensions, same scene shape: 6.8 ms.)
-
-## Testing
-
-Real GPU only; nothing skipped. `tests/Pest.php` requires Surface's `GpuParity` from the sibling checkout; set `SURFACE_TESTS` to a Surface checkout's `tests` directory to move it. Install with a temporary path repository to `<surface>/src/Surface/*`, run `php -d memory_limit=128M vendor/bin/pest` on `php84` and ZTS. Runbook: [.okf/runbooks/testing.md](.okf/runbooks/testing.md).
+The package's earlier engines and their shaders and tests are kept in `deprecated/`, `deprecated2/` and `deprecated3/`. None is autoloaded or run.
 
 ## Security
 
@@ -109,4 +58,4 @@ See [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE).

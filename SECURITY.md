@@ -21,7 +21,7 @@ weighed for the release line in development; before 1.0 there is no response-tim
 
 ## Security model
 
-- The shaders are the package's own file, compiled at start, never user input.
-- A `LentSurface` handle is an address trusted to be a `CAMetalLayer` (ext-metal's `fromPointer` rule). It comes only from a toolkit package's canvas.
-- Image sources are read through `toRgba8()`, sized by the framebuffer, never by caller-supplied lengths.
-- Readback regions are bounded by `GLFramebuffer::flushRegion()`'s check.
+- A shader's code is the caller's, compiled by Metal when the shader is made; Metal's refusal comes back as a `GpuException` with Metal's own text.
+- `upload()` and `pixels()` read the caller's memory at the address and length given, trusted as ext-metal trusts an address. A length and an offset are multiples of four bytes, and pixels must fit the texture at the place given.
+- `read()` answers memory Metal allocates in a shared buffer, owned by the `PixelMemory` it answers.
+- A `CAMetalLayer` handed to `Gpu::target()` is ext-metal's object; the driver knows it by its native handle.

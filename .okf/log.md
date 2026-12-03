@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-03
+
+* The two tests of another device's handles read topside's `anotherDevice()` message as it now is (topside c436b06): "A texture, buffer, sampler, shader or pipeline made by another device was given to this one."
+* `present()` leaves a layer's drawable size to the layer's owner and copies what fits. Every handle the driver takes is refused with `GpuException::anotherDevice()` when another device made it. Tests: each `pipelineNotForPass()` (color format, sample count, a stencil both ways) by full message, and another device's handles in a pass and in a copy. DeviceTest 12 passed, CopyTest 5 passed on zhp with topside c896c43; without the sample-count check, DeviceTest fails 1.
+* `pixels()` reads the caller's memory to the last row's last pixel, stride × (height − 1) + width × 4 bytes, and hands Metal that length as the bytes per image; a last row that is not padded to the stride is no longer read past. A test uploads at an offset of 8 into a buffer already holding other vertices and draws from there. CopyTest 4 passed, DrawTest 10 passed on zhp; an upload copied to offset 0 fails 1.
+* The package is the 'metal' GPU driver on topside's GPU contracts: MetalDriver, MetalDevice, its textures, buffers, samplers, shaders and pipelines, the render and copy passes, and MetalSwapTarget over a CAMetalLayer, on ext-metal 5f8715b (the buffer copy and the instanced indexed draw). Every pipeline carries its depth-stencil state; one with no StencilSpec has the state that tests nothing. The suite draws on the card with tests/Shaders/suite.metal and reads pixels through ext-posi: 24 passed on zhp with topside 3c555db. The front-face test fails with the winding set clockwise. read() of a whole 1024 × 768 texture: 0.300 ms best, 0.334 ms median. [driver](architecture/driver.md)
+
 ## 2026-11-08
 
 * The vertex buffer is made for each frame (ext-metal's `MTLBuffer` has no write method, so a ring of reused buffers has no way to be filled); the pooled source textures stay.
